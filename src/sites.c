@@ -14,17 +14,23 @@
 #include "heliotrope.h"
 #include "sites.h"
 
-/* the SITE_* flags of an address's site */
+/* the SITE_* flags of an address's site: the saved ones, and with --no-javascript
+ * JavaScript off unless the site was turned on in this session */
 static unsigned site_flags_of(App *app, const char *uri)
 {
     GUri *parsed = uri ? g_uri_parse(uri, G_URI_FLAGS_NONE, NULL) : NULL;
+    const char *host = parsed ? g_uri_get_host(parsed) : NULL;
     unsigned flags = 0;
-    if (parsed) {
-        const char *host = g_uri_get_host(parsed);
-        if (host)
-            flags = GPOINTER_TO_UINT(g_hash_table_lookup(app->sites, host));
-        g_uri_unref(parsed);
+    if (host)
+        flags = GPOINTER_TO_UINT(g_hash_table_lookup(app->sites, host));
+    if (app->no_javascript) {
+        if (host && g_hash_table_contains(app->javascript_on, host))
+            flags &= ~SITE_NO_JS;
+        else
+            flags |= SITE_NO_JS;
     }
+    if (parsed)
+        g_uri_unref(parsed);
     return flags;
 }
 
@@ -92,7 +98,13 @@ void toggle_site(App *app, unsigned flag)
     const char *uri = webkit_web_view_get_uri(app->web_view);
     GUri *parsed = uri ? g_uri_parse(uri, G_URI_FLAGS_NONE, NULL) : NULL;
     const char *host = parsed ? g_uri_get_host(parsed) : NULL;
-    if (host && *host) {
+    if (host && *host && flag == SITE_NO_JS && app->no_javascript) {
+        /* --no-javascript: on or off again for this session; the saved choices stay */
+        if (!g_hash_table_remove(app->javascript_on, host))
+            g_hash_table_add(app->javascript_on, g_strdup(host));
+        apply_site_choices(app, app->web_view);
+        webkit_web_view_reload(app->web_view);
+    } else if (host && *host) {
         unsigned flags = GPOINTER_TO_UINT(g_hash_table_lookup(app->sites, host)) ^ flag;
         if (flags)
             g_hash_table_insert(app->sites, g_strdup(host), GUINT_TO_POINTER(flags));

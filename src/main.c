@@ -141,6 +141,12 @@ int main(int argc, char **argv)
     App app = { 0 };
     WPEDisplay *display;
     const char *url = "https://en.wikipedia.org/wiki/IRIX";
+    static const char usage[] =
+        "usage: heliotrope [--no-javascript] [--no-jit] [-g WIDTHxHEIGHT[+X+Y]] [-o shot.ppm] [-s seconds] [-q]\n"
+        "                  [-T tour-file] [URL]\n"
+        "  --no-javascript  JavaScript off on every site; the JS button turns it on for a site, for this session\n"
+        "  --no-jit         WebKit generates no machine code (the CSS selector JIT is off)\n";
+    gboolean no_jit = FALSE;
     int i;
 
     app.width = 1024;
@@ -159,6 +165,14 @@ int main(int argc, char **argv)
             app.shot_path = argv[++i];
         else if (!strcmp(argv[i], "-s") && i + 1 < argc)
             app.shot_delay = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--no-javascript"))
+            app.no_javascript = TRUE;
+        else if (!strcmp(argv[i], "--no-jit"))
+            no_jit = TRUE;
+        else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
+            g_print("%s", usage);
+            return 0;
+        }
         else if (!strcmp(argv[i], "-q"))
             app.quit_after_shot = TRUE;
         else if (!strcmp(argv[i], "-T") && i + 1 < argc) {
@@ -187,11 +201,17 @@ int main(int argc, char **argv)
             url = app.tour[0];
         }
         else if (argv[i][0] == '-') {
-            g_printerr("usage: heliotrope [-g WIDTHxHEIGHT[+X+Y]] [-o shot.ppm] [-s seconds] [-q] [-T tour-file] [URL]\n");
+            g_printerr("%s", usage);
             return 2;
         } else
             url = argv[i];
     }
+    if (no_jit) {
+        /* JavaScriptCore reads its options from JSC_* variables, in WebKit's own processes too */
+        g_setenv("JSC_useJIT", "false", TRUE);
+        g_setenv("JSC_useCSSJIT", "false", TRUE);
+    }
+    app.javascript_on = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     app.home = g_strdup(getenv("HELIOTROPE_HOME") ? getenv("HELIOTROPE_HOME") : url);
     app.timing = env_on("HELIOTROPE_TIMING");
     raise_descriptor_limit();

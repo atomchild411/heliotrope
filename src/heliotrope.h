@@ -131,6 +131,8 @@ struct App {
     /* per-site choices */
     WebKitUserContentManager *content_manager;
     GHashTable *sites;                  /* host -> SITE_* flags */
+    gboolean no_javascript;             /* --no-javascript: off unless turned on this session */
+    GHashTable *javascript_on;          /* with --no-javascript: hosts turned on this session */
     char *sites_path;
 
     const char *shot_path;
