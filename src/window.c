@@ -155,12 +155,15 @@ gboolean open_window(App *app)
     if (app->present) {
         /* No event mask: input still reaches app->win. White until WebKit's
          * first frame covers it (with no background, whatever the screen
-         * held there showed through while the first page loaded). */
+         * held there showed through while the first page loaded), and where
+         * a resized page has no frame of its new size yet. White in this
+         * window's own visual: WhitePixel is the default 8-bit visual's, which
+         * in 24-bit TrueColor is nearly black. */
         XSetWindowAttributes pa;
         pa.colormap = attrs.colormap;
         pa.border_pixel = 0;
         pa.background_pixmap = None;
-        pa.background_pixel = WhitePixel(app->dpy, DefaultScreen(app->dpy));
+        pa.background_pixel = color(app, 0xff, 0xff, 0xff);
         app->page_win = XCreateWindow(app->dpy, app->win, 0, page_top(app), page_width(app), page_height(app), 0,
             app->depth, InputOutput, app->visual, CWColormap | CWBorderPixel | CWBackPixel, &pa);
         XMapWindow(app->dpy, app->page_win);
