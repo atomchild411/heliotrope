@@ -16,9 +16,12 @@ JIT, before a web site does (#19).
     for, then posts the batch. Module tests and tests that need a blocking
     agent are skipped for now.
 - `run.py` starts the server and heliotrope (the command given after `--`).
-  When nothing is reported for `--stall` seconds, the page hung or its
-  process died. The runner then stops that heliotrope by pid, records the
-  test as `NO_RESULT` and starts again at the next test.
+  Test pages call `/__alive` every 5 s. When they fall quiet for `--quiet`
+  seconds (60), or one page runs past `--stall` seconds (900), the runner
+  stops heliotrope's process group, records the test as `CRASH` (heliotrope
+  logged a page-process crash) or `HANG`, and starts again at the next
+  test. Re-running with the same output folder resumes, and tries those
+  tests again.
 - `summary.py OUT [BASELINE]` writes `OUT/summary.txt`, with pass rates per
   folder and the pages that didn't finish normally, and `OUT/failures.txt`,
   with every failing subtest and its message. Given a baseline run, it also

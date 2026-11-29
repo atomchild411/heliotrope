@@ -27,8 +27,8 @@ def load(out):
             r = json.loads(line)
             if r['kind'] == 'wpt':
                 pages[r['url']] = r
-                if r['status'] == 'NO_RESULT':
-                    results[(r['url'], None)] = 'NO_RESULT'
+                if r['status'] in ('NO_RESULT', 'HANG', 'CRASH'):
+                    results[(r['url'], None)] = r['status']
                     continue
                 for s in r.get('subtests') or []:
                     results[(r['url'], s['name'])] = SUBTEST.get(s['status'], str(s['status']))

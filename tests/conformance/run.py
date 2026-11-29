@@ -4,11 +4,14 @@
 """Run a conformance list in heliotrope and watch it.
 
 Starts serve.py, starts heliotrope at the server's /__start with the
-command given after '--' (the URL is appended), and keeps the run going:
-when nothing is reported for --stall seconds (a hung or crashed page), it
-stops that heliotrope, tells the server the current test was lost, and
-starts heliotrope again at /__next. When the list is done it stops
-heliotrope and writes OUT/summary.txt (summary.py).
+command given after '--' (the URL is appended), and keeps the run going.
+Test pages call the server every few seconds while they run. When they
+fall quiet for --quiet seconds (the page process crashed or hung), or a
+page runs longer than --stall seconds, it stops that heliotrope, tells the
+server the test was lost (CRASH when heliotrope's log says the page process
+crashed, HANG otherwise), and starts heliotrope again at the next test.
+When the list is done it stops heliotrope and writes OUT/summary.txt
+(summary.py).
 
     run.py --wpt DIR --test262 DIR --list LIST --out DIR --url-host ADDR \\
         [--kill 'doas kill'] -- COMMAND...
@@ -92,7 +95,8 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--port', type=int, default=8790)
     ap.add_argument('--url-host', required=True, help='the address heliotrope reaches the server at')
-    ap.add_argument('--stall', type=int, default=300, help='seconds without a result before a restart')
+    ap.add_argument('--quiet', type=int, default=60, help='seconds without a sign of life before a restart')
+    ap.add_argument('--stall', type=int, default=900, help='seconds one entry may take before a restart')
     ap.add_argument('--max-hours', type=float, default=12)
     ap.add_argument('--kill', default='kill', help="command to signal heliotrope's processes")
     ap.add_argument('cmd', nargs=argparse.REMAINDER)
@@ -107,7 +111,17 @@ def main():
                                '--port', str(a.port)], stdout=srv_log, stderr=srv_log)
     base = 'http://%s:%d' % (a.url_host, a.port)
     time.sleep(3)
-    browser_log = open(os.path.join(a.out, 'heliotrope.log'), 'a')
+    log_path = os.path.join(a.out, 'heliotrope.log')
+    browser_log = open(log_path, 'a')
+
+    def crashed_since(offset):
+        """Whether heliotrope logged a page-process crash after offset."""
+        try:
+            with open(log_path, 'rb') as f:
+                f.seek(offset)
+                return b'Web process ended' in f.read()
+        except OSError:
+            return False
     proc, restarts, deadline = None, 0, time.time() + a.max_hours * 3600
 
     def launch(where):
@@ -124,7 +138,7 @@ def main():
 
     try:
         proc = launch('/__start')
-        last_count, last_change = -1, time.time()
+        last_count, last_change, log_mark = -1, time.time(), os.path.getsize(log_path)
         while True:
             time.sleep(10)
             p = progress(a.out)
@@ -135,15 +149,18 @@ def main():
                 break
             count = p['reported'] * 1000000 + p['next']
             if count != last_count:
-                last_count, last_change = count, time.time()
+                last_count, last_change, log_mark = count, time.time(), os.path.getsize(log_path)
+            now = time.time()
             gone = not alive(proc)
-            if gone or time.time() - last_change > a.stall:
-                log('heliotrope %s at entry %d of %d; restarting' % (
-                    'exited' if gone else 'stalled', p['next'], p['total']))
+            quiet = now - max(last_change, p.get('alive', 0)) > a.quiet
+            if gone or quiet or now - last_change > a.stall:
+                why = 'CRASH' if gone or crashed_since(log_mark) else 'HANG'
+                log('heliotrope %s at entry %d of %d (%s); restarting' % (
+                    'exited' if gone else 'went quiet' if quiet else 'stalled', p['next'], p['total'], why))
                 stop(proc, a.kill)
                 restarts += 1
-                proc = launch('/__lost')
-                last_change = time.time()
+                proc = launch('/__lost?why=' + why)
+                last_change, log_mark = time.time(), os.path.getsize(log_path)
             if time.time() > deadline:
                 log('out of time')
                 break

@@ -18,7 +18,9 @@ LIST names what to run, one entry a line ('#' starts a comment):
     t262 test/built-ins/DataView/      every test262 test under a folder
 
 Results go to OUT/results.jsonl, one JSON object a page or a test262 test;
-OUT/progress.json says how far the run is, for the driver (run.py).
+OUT/progress.json says how far the run is, for the driver (run.py). Test
+pages call /__alive every few seconds, so the driver can tell a slow page
+from one that crashed or hung.
 """
 
 import argparse
@@ -47,6 +49,14 @@ TYPES = {
     '.wasm': 'application/wasm',
 }
 
+# Tells the server, every few seconds, that the page is still running.
+ALIVE_JS = ("setInterval(function () { var a = new XMLHttpRequest(); "
+            "a.open('GET', '/__alive', true); a.send(); }, 5000);")
+
+# What a test that never reported is recorded as: it hung, its page process
+# crashed, or the run was stopped while it ran.
+LOST = ('NO_RESULT', 'HANG', 'CRASH')
+
 REPORT_JS = r"""
 // testharnessreport.js for heliotrope's conformance runner: post the
 // results, then go on to the next test. Only the top-level page reports.
@@ -66,8 +76,9 @@ REPORT_JS = r"""
         x.onloadend = function () { setTimeout(function () { location.replace('/__next'); }, 50); };
         x.send(JSON.stringify(r));
     });
+    %s
 })();
-""" % TIMEOUT_MULTIPLIER
+""" % (TIMEOUT_MULTIPLIER, ALIVE_JS)
 
 # $262, test262's host object, for one window. Its source is put into each
 # new realm too (createRealm).
@@ -128,11 +139,12 @@ class Run:
         self.out = out
         self.results = open(os.path.join(out, 'results.jsonl'), 'a')
         self.started = time.time()
+        self.alive = time.time()  # the last /__alive or page handed out
         self.write_progress()
 
     def write_progress(self):
         p = {'done': self.i >= len(self.entries), 'next': self.i, 'total': len(self.entries),
-             'reported': len(self.reported), 'time': time.time()}
+             'reported': len(self.reported), 'time': time.time(), 'alive': self.alive}
         tmp = os.path.join(self.out, 'progress.json.tmp')
         with open(tmp, 'w') as f:
             json.dump(p, f)
@@ -143,9 +155,16 @@ class Run:
         self.results.write(json.dumps(obj) + '\n')
         self.results.flush()
 
-    def lost(self):
+    def ping(self):
+        with self.lock:
+            self.alive = time.time()
+            self.write_progress()
+
+    def lost(self, why='NO_RESULT'):
         """The browser never reported on what it was given last (it hung or
         crashed): record that, so the run moves past it."""
+        if why not in LOST:
+            why = 'NO_RESULT'
         with self.lock:
             if not self.current:
                 return
@@ -153,7 +172,7 @@ class Run:
             for k in range(start, start + n):
                 if k not in self.reported:
                     kind, path = self.entries[k]
-                    self.record({'kind': kind, 'url': path, 'status': 'NO_RESULT'})
+                    self.record({'kind': kind, 'url': path, 'status': why})
                     self.reported.add(k)
             self.current = None
             self.write_progress()
@@ -184,6 +203,7 @@ class Run:
                 self.current = (self.i, n)
                 url = '/__t262batch?start=%d&n=%d' % (self.i, n)
             self.i += self.current[1]
+            self.alive = time.time()
             self.write_progress()
             return url
 
@@ -398,6 +418,7 @@ function run() {
     document.body.appendChild(frame);
 }
 run();
+%(alive)s
 </script>
 """
 
@@ -432,14 +453,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get('Content-Length') or 0)
         data = self.rfile.read(n)
-        if self.path == '/__result':
+        url = urllib.parse.urlsplit(self.path)
+        if url.path == '/__result':
             try:
                 self.server.run.report(json.loads(data))
             except ValueError as e:
                 log('bad result:', e)
             self.send(200, 'ok', 'text/plain')
-        elif self.path == '/__lost':
-            self.server.run.lost()
+        elif url.path == '/__lost':
+            self.server.run.lost(urllib.parse.parse_qs(url.query).get('why', [''])[0])
             self.send(200, 'ok', 'text/plain')
         else:
             self.send(404, 'not found', 'text/plain')
@@ -456,8 +478,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.redirect(nxt)
             return
         if path == '/__lost':
-            srv.run.lost()
+            srv.run.lost(urllib.parse.parse_qs(url.query).get('why', [''])[0])
             self.redirect('/__next')
+            return
+        if path == '/__alive':
+            srv.run.ping()
+            self.send(200, 'ok', 'text/plain')
             return
         if path == '/__t262batch':
             q = urllib.parse.parse_qs(url.query)
@@ -474,7 +500,7 @@ class Handler(BaseHTTPRequestHandler):
                     skip = 'feature skipped: ' + ','.join(f for f in meta['features'] if f in srv.t262_skip)
                 tests.append({'path': rel, 'skip': skip})
             self.send(200, BATCH_PAGE % {'start': start, 'end': start + n - 1, 'tests': json.dumps(tests),
-                                         'timeout': T262_TEST_TIMEOUT})
+                                         'timeout': T262_TEST_TIMEOUT, 'alive': ALIVE_JS})
             return
         if path.startswith('/t262/'):
             rel = path[len('/t262/'):]
@@ -568,7 +594,7 @@ def main():
     try:  # resuming: what already has a result is not run again; what never reported is
         for line in open(os.path.join(a.out, 'results.jsonl')):
             r = json.loads(line)
-            if r.get('status') != 'NO_RESULT':
+            if r.get('status') not in LOST:
                 done.add(r['url'])
             else:
                 done.discard(r['url'])
