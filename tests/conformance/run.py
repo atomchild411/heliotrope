@@ -36,8 +36,15 @@ def log(*a):
 
 def group_members(pgid):
     """The processes in a process group, from ps."""
-    out = subprocess.run(['ps', '-ax', '-o', 'pid=,pgid='], capture_output=True, text=True).stdout
+    out = subprocess.run(['ps', '-ax', '-o', 'pid=', '-o', 'pgid='], capture_output=True, text=True).stdout
     return [int(p) for p, g in (l.split() for l in out.splitlines() if len(l.split()) == 2) if int(g) == pgid]
+
+
+def alive(proc):
+    """The members of heliotrope's process group still running (the started
+    process is reaped first, so that it does not count as a zombie)."""
+    proc.poll()
+    return group_members(proc.pid)
 
 
 def stop(proc, kill):
@@ -53,14 +60,14 @@ def stop(proc, kill):
         subprocess.run(kill.split() + ['-TERM', '-%d' % pgid],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(20):
-            if not group_members(pgid):
+            if not alive(proc):
                 break
             time.sleep(0.5)
-        if group_members(pgid):
+        if alive(proc):
             subprocess.run(kill.split() + ['-KILL', '-%d' % pgid],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(1)
-        left = group_members(pgid)
+        left = alive(proc)
         if left:
             log('WARNING: still running in group %d: %s' % (pgid, ' '.join(map(str, left))))
     try:
@@ -129,7 +136,7 @@ def main():
             count = p['reported'] * 1000000 + p['next']
             if count != last_count:
                 last_count, last_change = count, time.time()
-            gone = not group_members(proc.pid)
+            gone = not alive(proc)
             if gone or time.time() - last_change > a.stall:
                 log('heliotrope %s at entry %d of %d; restarting' % (
                     'exited' if gone else 'stalled', p['next'], p['total']))
