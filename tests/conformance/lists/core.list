@@ -1,0 +1,12 @@
+# The first conformance list (heliotrope#19): the parser and encoding paths
+# where big-endian bugs hid, CSS selectors, and the parts of test262 that
+# read and write bytes.
+wpt domparsing/
+wpt html/syntax/parsing/
+wpt encoding/
+wpt css/selectors/
+t262 test/built-ins/Uint8Array/
+t262 test/built-ins/ArrayBuffer/
+t262 test/built-ins/DataView/
+t262 test/built-ins/TypedArray/
+t262 test/built-ins/TypedArrayConstructors/

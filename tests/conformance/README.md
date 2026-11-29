@@ -1,0 +1,48 @@
+# Conformance tests
+
+web-platform-tests and test262 run inside heliotrope itself, on IRIX. These
+tests find the bugs that come from porting, such as byte order and the MIPS
+JIT, before a web site does (#19).
+
+## How it works
+
+- `serve.py` serves local checkouts of
+  [web-platform-tests](https://github.com/web-platform-tests/wpt) and
+  [test262](https://github.com/tc39/test262).
+  - **WPT:** each page gets the runner's own `testharnessreport.js`, which
+    posts the page's results to `/__result` and goes on to `/__next`.
+  - **test262:** tests run in batches of 40. A batch page loads each test in
+    an iframe, with a `$262` host object and the harness files the test asks
+    for, then posts the batch. Module tests and tests that need a blocking
+    agent are skipped for now.
+- `run.py` starts the server and heliotrope (the command given after `--`).
+  When nothing is reported for `--stall` seconds, the page hung or its
+  process died. The runner then stops that heliotrope by pid, records the
+  test as `NO_RESULT` and starts again at the next test.
+- `summary.py OUT [BASELINE]` writes `OUT/summary.txt`, with pass rates per
+  folder and the pages that didn't finish normally, and `OUT/failures.txt`,
+  with every failing subtest and its message. Given a baseline run, it also
+  lists what got worse and what got better.
+
+`lists/` holds the test lists:
+- **`core.list`:** the parser and encoding folders, CSS selectors, and the
+  byte-handling parts of test262.
+
+## Running
+
+Check out the two suites. A sparse WPT checkout with `resources`, `common`,
+`fonts`, `images` and the folders in the list is enough. Serve them on an
+address heliotrope can reach, and run, for example on a FreeBSD host with
+IRIX in a jail:
+
+    python3 -I run.py --wpt wpt --test262 test262 --list lists/core.list \
+        --out out-1 --url-host 192.0.2.10 --kill 'doas kill' -- \
+        doas jexec irix-system irix --enter -u tester -e DISPLAY=:0 \
+        -e HOME=/var/tmp/conf-home /usr/pkg/bin/heliotrope -g 1100x820+40+40
+
+On IRIX itself, the command is just `heliotrope -g 1100x820+40+40`.
+
+testharness.js timeouts are multiplied by 3 for slow machines, and a
+test262 test gets 30 s.
+
+Acid2 and Acid3 are checked by eye, from a screenshot (`heliotrope -o`).
