@@ -369,8 +369,7 @@ static const char about_html[] =
     "<html><head><title>About Heliotrope</title></head>"
     "<body style='font-family:sans-serif;margin:3em;max-width:40em'>"
     "<h1 style='color:#6a3d9a'>Heliotrope</h1>"
-    "<p>A small web browser for IRIX, on WPE WebKit " G_STRINGIFY(WEBKIT_MAJOR_VERSION) "."
-    G_STRINGIFY(WEBKIT_MINOR_VERSION) "." G_STRINGIFY(WEBKIT_MICRO_VERSION) ".</p>"
+    "<p>A small web browser for IRIX, on WPE WebKit %u.%u.%u.</p>"
     "<p>Ctrl+T new tab, Ctrl+W close it, Ctrl+PgUp/PgDn between tabs; Ctrl+L an address; "
     "Ctrl+F find; Ctrl+S save the page; the right mouse button for a link's menu; "
     "the middle button opens a link in a new tab.</p></body></html>";
@@ -453,9 +452,15 @@ void do_action(App *app, int action)
         step_tab(app, 1);
         break;
     case ACT_ABOUT:
+    {
+        /* the version WebKit's headers give is in parentheses, "(2)": ask the library */
+        char *html = g_strdup_printf(about_html, webkit_get_major_version(), webkit_get_minor_version(),
+            webkit_get_micro_version());
         open_tab(app, NULL, TRUE);
-        webkit_web_view_load_html(app->web_view, about_html, NULL);
+        webkit_web_view_load_html(app->web_view, html, NULL);
+        g_free(html);
         break;
+    }
     case ACT_LINK_OPEN:
         if (app->ctx_link)
             webkit_web_view_load_uri(app->web_view, app->ctx_link);
