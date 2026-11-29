@@ -245,8 +245,11 @@ static void handle_x_event(App *app, XEvent *ev)
                 dx = 1;
             else
                 dx = -1;
+            /* One wheel click is one tick: WebKit scrolls a tick by a line step for the view's size
+             * (its height to the 2/3, about 80 pixels on a 700-pixel page). Ticks were sent as 40
+             * (pixels, as the older libwpe API took them), so a click went down four pages. */
             send(app, wpe_event_scroll_new(app->view, WPE_INPUT_SOURCE_MOUSE, (guint32)b->time,
-                modifiers_of(b->state), dx * 40, dy * 40, FALSE, FALSE, b->x, b->y - top));
+                modifiers_of(b->state), dx, dy, FALSE, FALSE, b->x, b->y - top));
             break;
         }
         send(app, wpe_event_pointer_button_new(ev->type == ButtonPress ? WPE_EVENT_POINTER_DOWN : WPE_EVENT_POINTER_UP,
