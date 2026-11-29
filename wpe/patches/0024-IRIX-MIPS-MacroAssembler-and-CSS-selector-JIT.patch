@@ -21,8 +21,8 @@ compiler's MIPS register allocation, 16-byte call alignment, calls
 through $t9 and modulo (div, mfhi) are added. JSC option useCSSJIT
 (JSC_useCSSJIT=false) turns the selector JIT off at run time.
 
-Tested on an emulated Octane2 (R14000, VPro) and under revenir: pages
-render as with the selector JIT off.
+Tested on an emulated Octane2 (R14000, VPro) and on two other IRIX 6.5
+systems: pages render as with the selector JIT off.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
