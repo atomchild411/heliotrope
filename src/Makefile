@@ -19,9 +19,11 @@ LIBS =		-lWPEWebKit-2.0 -lgio-2.0 -lgobject-2.0 -lglib-2.0 \
 		-licui18n -licuuc -lXext -lX11
 
 OBJS =		main.o window.o draw.o frames.o page.o field.o events.o \
-		tabs.o menus.o sites.o clipboard.o downloads.o bytecode.o
+		tabs.o menus.o sites.o clipboard.o downloads.o bytecode.o \
+		about.o
 HDRS =		heliotrope.h window.h draw.h frames.h page.h field.h events.h \
-		tabs.h menus.h sites.h clipboard.h downloads.h bytecode.h
+		tabs.h menus.h sites.h clipboard.h downloads.h bytecode.h \
+		about.h
 
 heliotrope: $(OBJS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o heliotrope $(OBJS) $(LIBS)
