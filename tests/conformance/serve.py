@@ -22,7 +22,6 @@ OUT/progress.json says how far the run is, for the driver (run.py).
 """
 
 import argparse
-import fnmatch
 import html
 import json
 import os
@@ -565,6 +564,20 @@ def main():
     ap.add_argument('-v', '--verbose', action='store_true')
     a = ap.parse_args()
     entries = read_list(a.list, a.wpt, a.test262)
+    done = set()
+    try:  # resuming: what already has a result is not run again; what never reported is
+        for line in open(os.path.join(a.out, 'results.jsonl')):
+            r = json.loads(line)
+            if r.get('status') != 'NO_RESULT':
+                done.add(r['url'])
+            else:
+                done.discard(r['url'])
+    except OSError:
+        pass
+    if done:
+        before = len(entries)
+        entries = [e for e in entries if e[1] not in done]
+        log('resuming: %d of %d entries already have results' % (before - len(entries), before))
     log('%d entries: %d wpt pages, %d test262 tests' % (
         len(entries), sum(1 for k, _ in entries if k == 'wpt'), sum(1 for k, _ in entries if k == 't262')))
     srv = ThreadingHTTPServer((a.host, a.port), Handler)

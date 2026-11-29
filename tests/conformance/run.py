@@ -13,9 +13,10 @@ heliotrope and writes OUT/summary.txt (summary.py).
     run.py --wpt DIR --test262 DIR --list LIST --out DIR --url-host ADDR \\
         [--kill 'doas kill'] -- COMMAND...
 
-The command must keep heliotrope's process group (or its children) findable
-from the pid this script starts: they are stopped by pid, the started
-process and every descendant, with --kill.
+heliotrope is started in a process group of its own, and stopped by
+signalling that group with --kill (for example 'doas kill' when it runs as
+another user). Re-running with the same --out resumes: tests with results
+are skipped, and tests that never reported are tried again.
 """
 
 import argparse
@@ -33,37 +34,35 @@ def log(*a):
     print(time.strftime('%H:%M:%S'), *a, flush=True)
 
 
-def descendants(pid):
-    """pid and every process below it, from ps."""
-    out = subprocess.run(['ps', '-ax', '-o', 'pid=,ppid='], capture_output=True, text=True).stdout
-    kids = {}
-    for line in out.splitlines():
-        p = line.split()
-        if len(p) == 2:
-            kids.setdefault(int(p[1]), []).append(int(p[0]))
-    found, todo = [], [pid]
-    while todo:
-        p = todo.pop()
-        found.append(p)
-        todo += kids.get(p, [])
-    return found
+def group_members(pgid):
+    """The processes in a process group, from ps."""
+    out = subprocess.run(['ps', '-ax', '-o', 'pid=,pgid='], capture_output=True, text=True).stdout
+    return [int(p) for p, g in (l.split() for l in out.splitlines() if len(l.split()) == 2) if int(g) == pgid]
 
 
 def stop(proc, kill):
-    if proc is None or proc.poll() is not None:
+    """Stop heliotrope: every process in the group it was started in. A
+    launcher may exit and leave the browser re-parented to init, but the
+    browser and its WebKit processes stay in that group."""
+    if proc is None:
         return
-    pids = descendants(proc.pid)
-    log('stopping heliotrope: pids', ' '.join(map(str, pids)))
-    subprocess.run(kill.split() + ['-TERM'] + [str(p) for p in reversed(pids)],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for _ in range(20):
-        if proc.poll() is not None:
-            break
-        time.sleep(0.5)
-    left = [p for p in pids if subprocess.run(['ps', '-p', str(p)], capture_output=True).returncode == 0]
-    if left:
-        subprocess.run(kill.split() + ['-KILL'] + [str(p) for p in left],
+    pgid = proc.pid  # start_new_session: the group is the started process's pid
+    members = group_members(pgid)
+    if members:
+        log('stopping heliotrope: process group %d (%s)' % (pgid, ' '.join(map(str, members))))
+        subprocess.run(kill.split() + ['-TERM', '-%d' % pgid],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(20):
+            if not group_members(pgid):
+                break
+            time.sleep(0.5)
+        if group_members(pgid):
+            subprocess.run(kill.split() + ['-KILL', '-%d' % pgid],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(1)
+        left = group_members(pgid)
+        if left:
+            log('WARNING: still running in group %d: %s' % (pgid, ' '.join(map(str, left))))
     try:
         proc.wait(timeout=10)
     except subprocess.TimeoutExpired:
@@ -130,7 +129,7 @@ def main():
             count = p['reported'] * 1000000 + p['next']
             if count != last_count:
                 last_count, last_change = count, time.time()
-            gone = proc.poll() is not None
+            gone = not group_members(proc.pid)
             if gone or time.time() - last_change > a.stall:
                 log('heliotrope %s at entry %d of %d; restarting' % (
                     'exited' if gone else 'stalled', p['next'], p['total']))
