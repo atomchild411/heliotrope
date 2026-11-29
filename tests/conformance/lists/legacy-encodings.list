@@ -1,0 +1,7 @@
+# Every East Asian encoding page: each label alias and the error pages for
+# every Han and Hangul character. About 1,100 pages, some 10 hours on a
+# slow machine.
+wpt encoding/legacy-mb-japanese/
+wpt encoding/legacy-mb-korean/
+wpt encoding/legacy-mb-schinese/
+wpt encoding/legacy-mb-tchinese/

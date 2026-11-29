@@ -10,3 +10,10 @@ t262 test/built-ins/ArrayBuffer/
 t262 test/built-ins/DataView/
 t262 test/built-ins/TypedArray/
 t262 test/built-ins/TypedArrayConstructors/
+
+# The East Asian encodings: one decode, one form-encode and one href-encode
+# set for each. The other pages run the same tables under alias labels, or
+# every unencodable character, at about 30 s a page: legacy-encodings.list.
+skip encoding/legacy-mb-*/*-errors-*
+skip encoding/legacy-mb-*/*-decode-*
+skip encoding/legacy-mb-*/*-encode-form-*

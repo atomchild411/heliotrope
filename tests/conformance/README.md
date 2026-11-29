@@ -29,7 +29,17 @@ JIT, before a web site does (#19).
 
 `lists/` holds the test lists:
 - **`core.list`:** the parser and encoding folders, CSS selectors, and the
-  byte-handling parts of test262.
+  byte-handling parts of test262. Of the East Asian encodings it runs one
+  decode, form-encode and href-encode set for each.
+- **`legacy-encodings.list`:** every East Asian encoding page, with each
+  label alias and the error pages for every Han and Hangul character
+  (about 1,100 pages, around 10 hours on a slow machine).
+
+A list line is `wpt PATH`, `t262 PATH` or `skip GLOB`; a skip leaves out
+the tests whose path, without the query, matches the glob.
+
+When copying the suites from a Mac, set `COPYFILE_DISABLE=1` for `tar`, so
+no `._` files come along (the server ignores dot files anyway).
 
 ## Running
 

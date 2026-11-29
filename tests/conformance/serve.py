@@ -16,6 +16,8 @@ LIST names what to run, one entry a line ('#' starts a comment):
     wpt domparsing/                    every testharness test under a folder
     wpt encoding/api-basics.any.html   one test
     t262 test/built-ins/DataView/      every test262 test under a folder
+    skip encoding/legacy-mb-*/*-errors-*   leave out what matches (a glob on
+                                       the path, without the query)
 
 Results go to OUT/results.jsonl, one JSON object a page or a test262 test;
 OUT/progress.json says how far the run is, for the driver (run.py). Test
@@ -24,6 +26,7 @@ from one that crashed or hung.
 """
 
 import argparse
+import fnmatch
 import html
 import json
 import os
@@ -245,8 +248,11 @@ def wpt_tests(root, rel):
         return [ '/' + rel ]
     else:
         for d, dirs, names in os.walk(full):
-            dirs[:] = sorted(x for x in dirs if x not in ('resources', 'support', 'tools', 'reference'))
+            dirs[:] = sorted(x for x in dirs if x not in ('resources', 'support', 'tools', 'reference')
+                             and not x.startswith('.'))
             for n in sorted(names):
+                if n.startswith('.'):  # ._ files from a copy made on a Mac, and the like
+                    continue
                 files.append(os.path.relpath(os.path.join(d, n), root))
     urls = []
     for f in files:
@@ -341,9 +347,9 @@ def t262_tests(root, rel):
         return [rel]
     out = []
     for d, dirs, names in os.walk(full):
-        dirs.sort()
+        dirs[:] = sorted(x for x in dirs if not x.startswith('.'))
         for n in sorted(names):
-            if n.endswith('.js') and '_FIXTURE' not in n:
+            if n.endswith('.js') and '_FIXTURE' not in n and not n.startswith('.'):
                 out.append(os.path.relpath(os.path.join(d, n), root))
     return out
 
@@ -562,7 +568,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def read_list(path, wpt, t262):
-    entries = []
+    entries, skips = [], []
     for line in open(path):
         line = line.split('#', 1)[0].strip()
         if not line:
@@ -572,9 +578,12 @@ def read_list(path, wpt, t262):
             entries += [('wpt', u) for u in wpt_tests(wpt, rel)]
         elif kind == 't262':
             entries += [('t262', r) for r in t262_tests(t262, rel)]
+        elif kind == 'skip':
+            skips.append(rel)
         else:
             raise SystemExit('unknown entry kind %r in %s' % (kind, path))
-    return entries
+    return [(k, p) for k, p in entries
+            if not any(fnmatch.fnmatchcase(p.lstrip('/').split('?')[0], g) for g in skips)]
 
 
 def main():
