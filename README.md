@@ -15,11 +15,11 @@ clipboard, find in page, and per-site JavaScript settings.
 
 ## Installing
 
-**The tardist** (no pkgsrc needed): download `heliotrope-2026.12.01.tardist`
+**The tardist** (no pkgsrc needed): download `heliotrope-2026.12.02.tardist`
 from the [latest release](https://github.com/atomchild411/heliotrope/releases/latest),
 then as root:
 
-    inst -f heliotrope-2026.12.01.tardist
+    inst -f heliotrope-2026.12.02.tardist
 
 or open it in Software Manager. It installs everything it needs into
 `/opt/heliotrope` (about 200 MB, plus 115 MB of optional Chinese, Japanese and
@@ -35,20 +35,18 @@ R14000, R16000) and an X display. Plan on 512 MB of memory for one window and
 
     pkgin install wpewebkit-heliotrope
 
-## What's new in 2026.12.01
+## What's new in 2026.12.02
 
-- No more VPro kernel panics from running out of graphics memory (#22).
-- Pages redraw properly after a window is resized, with no stray text in side
-  panels (#10).
-- The mouse wheel scrolls a line per click, not four pages.
-- CSS selector matching is compiled to native code (WebKit's selector JIT,
-  ported to MIPS).
-- A finer clock on machines with a 64-bit cycle counter (Octane, Origin, Fuel,
-  Tezro).
-- Script-built page content (Slashdot's side panel, DuckDuckGo's menu) renders
-  as pages, not raw HTML.
+- No more VPro kernel panics with two or more tabs (#25). The VPro driver
+  panics when it runs short of graphics memory while textures shared between
+  contexts are drawn from two threads, and WebKit draws each tab on a thread of
+  its own. Each thread now gets its own set.
+- Heliotrope keeps within a share of the VPro's graphics memory.
+- More tabs work on SGI graphics (#5): a new tab loads and draws its page.
+- A new About page: the release, the system, what's new, and every component
+  with its licence.
 
-The [release notes](https://github.com/atomchild411/heliotrope/releases/tag/tardist-2026.12.01)
+The [release notes](https://github.com/atomchild411/heliotrope/releases/tag/tardist-2026.12.02)
 have the details.
 
 ## Testing on real hardware
@@ -63,9 +61,6 @@ scrolling with the wheel and the keyboard, and leaving it open for a while.
 
 Known problems (all are in the [issues](https://github.com/atomchild411/heliotrope/issues)):
 
-- Tabs after the first don't load on SGI graphics (#5): open new windows
-  (Ctrl+N) instead, or start with
-  `HELIOTROPE_CHILD_PRELOAD=/opt/heliotrope/lib/libiegl.so.1`.
 - Resizing takes a while to redraw (#15).
 - On VPro, a window taller than the screen can't be drawn (#23).
 
