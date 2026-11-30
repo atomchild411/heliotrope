@@ -15,11 +15,11 @@ clipboard, find in page, and per-site JavaScript settings.
 
 ## Installing
 
-**The tardist** (no pkgsrc needed): download `heliotrope-2026.12.02.tardist`
+**The tardist** (no pkgsrc needed): download `heliotrope-2026.12.03.tardist`
 from the [latest release](https://github.com/atomchild411/heliotrope/releases/latest),
 then as root:
 
-    inst -f heliotrope-2026.12.02.tardist
+    inst -f heliotrope-2026.12.03.tardist
 
 or open it in Software Manager. It installs everything it needs into
 `/opt/heliotrope` (about 200 MB, plus 115 MB of optional Chinese, Japanese and
@@ -35,18 +35,20 @@ R14000, R16000) and an X display. Plan on 512 MB of memory for one window and
 
     pkgin install wpewebkit-heliotrope
 
-## What's new in 2026.12.02
+## What's new in 2026.12.03
 
-- No more VPro kernel panics with two or more tabs (#25). The VPro driver
-  panics when it runs short of graphics memory while textures shared between
-  contexts are drawn from two threads, and WebKit draws each tab on a thread of
-  its own. Each thread now gets its own set.
-- Heliotrope keeps within a share of the VPro's graphics memory.
-- More tabs work on SGI graphics (#5): a new tab loads and draws its page.
-- A new About page: the release, the system, what's new, and every component
-  with its licence.
+- Switching tabs shows the tab you switched to (#14). Pages of different sites
+  run in different WebKit processes, each drawing into a window of its own in
+  the page area, and the one made last stayed on top. A tab switched back to
+  could keep showing another tab's page, and an address typed into it seemed
+  to do nothing. The tab shown now comes to the front.
+- Resizing redraws sooner where that window was covering the new frames.
 
-The [release notes](https://github.com/atomchild411/heliotrope/releases/tag/tardist-2026.12.02)
+2026.12.02 ended the VPro kernel panics with two or more tabs (#25), kept
+heliotrope within a share of the VPro's graphics memory, made new tabs load on
+SGI graphics (#5), and added the About page.
+
+The [release notes](https://github.com/atomchild411/heliotrope/releases/tag/tardist-2026.12.03)
 have the details.
 
 ## Testing on real hardware
@@ -61,7 +63,7 @@ scrolling with the wheel and the keyboard, and leaving it open for a while.
 
 Known problems (all are in the [issues](https://github.com/atomchild411/heliotrope/issues)):
 
-- Resizing takes a while to redraw (#15).
+- Resizing still takes a while to redraw on slower machines (#15).
 - On VPro, a window taller than the screen can't be drawn (#23).
 
 To report a problem, [open an issue](https://github.com/atomchild411/heliotrope/issues/new)
