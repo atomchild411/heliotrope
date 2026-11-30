@@ -146,7 +146,9 @@ class Run:
         self.write_progress()
 
     def write_progress(self):
-        p = {'done': self.i >= len(self.entries), 'next': self.i, 'total': len(self.entries),
+        # Done once the last entry has reported, or been recorded as lost.
+        p = {'done': self.i >= len(self.entries) and not self.current,
+             'next': self.i, 'total': len(self.entries),
              'reported': len(self.reported), 'time': time.time(), 'alive': self.alive}
         tmp = os.path.join(self.out, 'progress.json.tmp')
         with open(tmp, 'w') as f:
