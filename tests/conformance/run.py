@@ -98,6 +98,7 @@ def main():
     ap.add_argument('--quiet', type=int, default=60, help='seconds without a sign of life before a restart')
     ap.add_argument('--stall', type=int, default=900, help='seconds one entry may take before a restart')
     ap.add_argument('--max-hours', type=float, default=12)
+    ap.add_argument('--batch', type=int, default=40, help='test262 tests per batch page')
     ap.add_argument('--kill', default='kill', help="command to signal heliotrope's processes")
     ap.add_argument('cmd', nargs=argparse.REMAINDER)
     a = ap.parse_args()
@@ -108,7 +109,7 @@ def main():
     srv_log = open(os.path.join(a.out, 'server.log'), 'a')
     server = subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'serve.py'), '--wpt', a.wpt,
                                '--test262', a.test262, '--list', a.list, '--out', a.out,
-                               '--port', str(a.port)], stdout=srv_log, stderr=srv_log)
+                               '--port', str(a.port), '--batch', str(a.batch)], stdout=srv_log, stderr=srv_log)
     base = 'http://%s:%d' % (a.url_host, a.port)
     time.sleep(3)
     log_path = os.path.join(a.out, 'heliotrope.log')

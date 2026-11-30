@@ -132,8 +132,9 @@ def log(*a):
 class Run:
     """The queue of entries, where the run is, and the results file."""
 
-    def __init__(self, entries, out):
+    def __init__(self, entries, out, batch=T262_BATCH):
         self.entries = entries
+        self.batch = batch
         self.i = 0
         self.current = None      # (index, count) handed out last
         self.reported = set()    # indexes with results
@@ -202,7 +203,7 @@ class Run:
                 url = path
             else:
                 n = 1
-                while (n < T262_BATCH and self.i + n < len(self.entries)
+                while (n < self.batch and self.i + n < len(self.entries)
                        and self.entries[self.i + n][0] == 't262'):
                     n += 1
                 self.current = (self.i, n)
@@ -598,6 +599,8 @@ def main():
     ap.add_argument('--port', type=int, default=8790)
     ap.add_argument('--skip-features', default='Atomics.waitAsync,SharedArrayBuffer,tail-call-optimization',
                     help='test262 features not to run (comma-separated)')
+    ap.add_argument('--batch', type=int, default=T262_BATCH,
+                    help='test262 tests per batch page (1 finds the one that hangs a batch)')
     ap.add_argument('-v', '--verbose', action='store_true')
     a = ap.parse_args()
     entries = read_list(a.list, a.wpt, a.test262)
@@ -619,7 +622,7 @@ def main():
         len(entries), sum(1 for k, _ in entries if k == 'wpt'), sum(1 for k, _ in entries if k == 't262')))
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     srv.daemon_threads = True
-    srv.run = Run(entries, a.out)
+    srv.run = Run(entries, a.out, max(1, a.batch))
     srv.wpt, srv.t262, srv.host, srv.verbose = a.wpt, a.test262, a.host, a.verbose
     srv.t262_skip = set(f for f in a.skip_features.split(',') if f)
     with open(os.path.join(a.out, 'entries.json'), 'w') as f:
