@@ -41,8 +41,10 @@ TIMEOUT_MULTIPLIER = 3      # testharness.js timeouts: 10 s becomes 30 s
 T262_BATCH = 40             # test262 tests per batch page
 T262_TEST_TIMEOUT = 30000   # ms a test262 test may take (async ones wait for $DONE)
 
+# No charset on test files, as wptserve: a page's <meta charset> (or its
+# .headers file) decides, and the legacy encoding tests depend on that.
 TYPES = {
-    '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8',
+    '.html': 'text/html', '.htm': 'text/html',
     '.xhtml': 'application/xhtml+xml', '.xht': 'application/xhtml+xml',
     '.svg': 'image/svg+xml', '.xml': 'application/xml', '.js': 'text/javascript',
     '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
