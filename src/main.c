@@ -49,9 +49,10 @@
  * itself: filtering is the network's business (DNS, a proxy).
  *
  * Caches: WebKit's HTTP cache (it follows Cache-Control, Expires and
- * revalidation) is in ~/.cache/heliotrope, and scripts' compiled bytecode in
- * ~/.cache/heliotrope/bytecode, trimmed to HELIOTROPE_BYTECODE_CACHE_MB
- * (default 64) at start; HELIOTROPE_NO_BYTECODE_CACHE=1 turns that off.
+ * revalidation) is in ~/.cache/heliotrope. Scripts' compiled bytecode can be
+ * kept in ~/.cache/heliotrope/bytecode with HELIOTROPE_BYTECODE_CACHE=1 (off by
+ * default: some sites' scripts fail when run from it), trimmed to
+ * HELIOTROPE_BYTECODE_CACHE_MB (default 64) at start.
  *
  * Memory: every site shares one Web process (HELIOTROPE_SITE_ISOLATION=1
  * gives each site its own, as WebKit does by default), caches are sized for
