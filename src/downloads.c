@@ -173,7 +173,15 @@ void destination_chosen(App *app, const char *path)
     }
 }
 
-/* Files WebKit cannot show are saved; a middle click on a link opens it in a new tab. */
+/* Files WebKit cannot show are saved; a middle click on a link opens it in a
+ * new tab; and so does a page asking for a new window with an address (a
+ * target=_blank link, window.open("...")): heliotrope loads it in a tab of its
+ * own, shown. WebKit's own path for such a window (its "create", a view
+ * related to the opener) gives a tab whose page never loads in this WPE: the
+ * new page is made but its first load never starts (the tab stays "New tab",
+ * and the next such link opens nothing). A window opened with no address
+ * (window.open() that the script then writes into) still goes WebKit's way;
+ * a script keeping the window object window.open gives back gets null. */
 gboolean decide_policy(WebKitWebView *web_view, WebKitPolicyDecision *decision, WebKitPolicyDecisionType type, Tab *tab)
 {
     (void)web_view;
@@ -182,6 +190,14 @@ gboolean decide_policy(WebKitWebView *web_view, WebKitPolicyDecision *decision, 
         if (!webkit_response_policy_decision_is_mime_type_supported(r)
             && webkit_response_policy_decision_is_main_frame_main_resource(r)) {
             webkit_policy_decision_download(decision);
+            return TRUE;
+        }
+    } else if (type == WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION) {
+        WebKitNavigationAction *a = webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(decision));
+        const char *uri = webkit_uri_request_get_uri(webkit_navigation_action_get_request(a));
+        if (uri && *uri && g_strcmp0(uri, "about:blank")) {
+            open_tab(tab->app, uri, TRUE);
+            webkit_policy_decision_ignore(decision);
             return TRUE;
         }
     } else if (type == WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) {
