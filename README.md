@@ -15,11 +15,11 @@ clipboard, find in page, and per-site JavaScript settings.
 
 ## Installing
 
-**The tardist** (no pkgsrc needed): download `heliotrope-2026.12.05.tardist`
+**The tardist** (no pkgsrc needed): download `heliotrope-2026.12.06.tardist`
 from the [latest release](https://github.com/atomchild411/heliotrope/releases/latest),
 then as root:
 
-    inst -f heliotrope-2026.12.05.tardist
+    inst -f heliotrope-2026.12.06.tardist
 
 or open it in Software Manager. It installs everything it needs into
 `/opt/heliotrope` (about 200 MB, plus 115 MB of optional Chinese, Japanese and
@@ -35,20 +35,20 @@ R14000, R16000) and an X display. Plan on 512 MB of memory for one window and
 
     pkgin install wpewebkit-heliotrope
 
-## What's new in 2026.12.05
+## What's new in 2026.12.06
 
-- Sites whose scripts broke when run from heliotrope's script cache work
-  again. On Reddit, infinite scrolling stopped after the first few posts. The
-  cache is now off by default (#32); `HELIOTROPE_BYTECODE_CACHE=1` turns it
-  back on. Cloudflare's security check that never finished (#33) is probably
-  the same fault.
+- Links that open in a new window (`target="_blank"`, such as Slashdot's and
+  Reddit's article links, or a page's `window.open("...")`) open in a new tab
+  that loads. They used to give a "New tab" that never loaded, and the next
+  such link opened nothing.
 
 Only the browser itself changed; WebKit and the graphics library are the same
-as in 2026.12.03, which made switching tabs show the tab you switched to (#14)
-and resizing redraw sooner. 2026.12.02 ended the VPro kernel panics with two
-or more tabs (#25).
+as in 2026.12.05, which stopped running scripts from heliotrope's script cache
+by default (#32), and 2026.12.03, which made switching tabs show the tab you
+switched to (#14) and resizing redraw sooner. 2026.12.02 ended the VPro kernel
+panics with two or more tabs (#25).
 
-The [release notes](https://github.com/atomchild411/heliotrope/releases/tag/tardist-2026.12.05)
+The [release notes](https://github.com/atomchild411/heliotrope/releases/tag/tardist-2026.12.06)
 have the details.
 
 ## Testing on real hardware
