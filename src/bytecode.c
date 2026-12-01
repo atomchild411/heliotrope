@@ -7,9 +7,11 @@
  */
 
 /*
- * Compiled JavaScript kept on disk, in ~/.cache/heliotrope/bytecode. At start
- * the cache is trimmed to HELIOTROPE_BYTECODE_CACHE_MB (default 64), least
- * recently used first; HELIOTROPE_NO_BYTECODE_CACHE=1 turns it off.
+ * Compiled JavaScript kept on disk, in ~/.cache/heliotrope/bytecode, when
+ * HELIOTROPE_BYTECODE_CACHE=1 (off by default: on some sites, Reddit's for one,
+ * scripts run from the cache fail where the same scripts compiled afresh work).
+ * At start the cache is trimmed to HELIOTROPE_BYTECODE_CACHE_MB (default 64),
+ * least recently used first. HELIOTROPE_NO_BYTECODE_CACHE=1 keeps it off.
  */
 
 #include "heliotrope.h"
@@ -29,7 +31,8 @@ static int by_use(const void *a, const void *b)
 
 /* WebKit (patch 0011) keeps scripts' bytecode in WPE_BYTECODE_CACHE_DIR, one
  * file per script version; trim it to HELIOTROPE_BYTECODE_CACHE_MB (default
- * 64), the files used longest ago first. HELIOTROPE_NO_BYTECODE_CACHE=1: none. */
+ * 64), the files used longest ago first. Only with HELIOTROPE_BYTECODE_CACHE=1
+ * (and not HELIOTROPE_NO_BYTECODE_CACHE=1). */
 void setup_bytecode_cache(void)
 {
     const char *mb = getenv("HELIOTROPE_BYTECODE_CACHE_MB");
@@ -40,7 +43,7 @@ void setup_bytecode_cache(void)
     GArray *files;
     guint i;
 
-    if (env_on("HELIOTROPE_NO_BYTECODE_CACHE"))
+    if (!env_on("HELIOTROPE_BYTECODE_CACHE") || env_on("HELIOTROPE_NO_BYTECODE_CACHE"))
         return;
     dir = g_build_filename(g_get_user_cache_dir(), "heliotrope", "bytecode", NULL);
     if (g_mkdir_with_parents(dir, 0700) != 0) {
